@@ -458,10 +458,28 @@ function buildYoYCatChart(){
               y:{grid:{color:gridColor},ticks:{color:tickColor,font:baseFont,callback:v=>met==='Ventas'?fmtK(v):fmtNum(v)}}}}});
 }
 function sortTable(id,col){
-  const tbl=document.getElementById(id),tbody=tbl.querySelector('tbody'),rows=[...tbody.querySelectorAll('tr')];
-  const dir=tbl.dataset.sortDir=='1'?-1:1;tbl.dataset.sortDir=dir;
-  rows.sort((a,b)=>{let av=a.cells[col].innerText.replace(/[$,%\s]/g,'').replace(/,/g,''),bv=b.cells[col].innerText.replace(/[$,%\s]/g,'').replace(/,/g,'');const an=parseFloat(av),bn=parseFloat(bv);if(!isNaN(an)&&!isNaN(bn))return dir*(an-bn);return dir*av.localeCompare(bv);});
+  const tbl=document.getElementById(id);if(!tbl)return;
+  const tbody=tbl.querySelector('tbody'),rows=[...tbody.querySelectorAll('tr')];
+  const prevCol=parseInt(tbl.dataset.sortCol??'-1');
+  const prevDir=parseInt(tbl.dataset.sortDir||'1');
+  const dir=(prevCol===col)?-prevDir:-1;  // misma col → toggle; nueva col → descendente (mayor a menor)
+  tbl.dataset.sortDir=dir;tbl.dataset.sortCol=col;
+  rows.sort((a,b)=>{
+    let av=a.cells[col]?.innerText.replace(/[$,%\s↑↓+]/g,'').replace(/,/g,'')||'';
+    let bv=b.cells[col]?.innerText.replace(/[$,%\s↑↓+]/g,'').replace(/,/g,'')||'';
+    const an=parseFloat(av),bn=parseFloat(bv);
+    if(!isNaN(an)&&!isNaN(bn))return dir*(an-bn);
+    if(isNaN(an)&&!isNaN(bn))return 1;   // NaN siempre al fondo
+    if(!isNaN(an)&&isNaN(bn))return -1;
+    return dir*av.localeCompare(bv);
+  });
   rows.forEach(r=>tbody.appendChild(r));
+  // Visual indicator on header
+  tbl.querySelectorAll('thead th').forEach((th,i)=>{
+    if(!th.dataset.label)th.dataset.label=th.innerText.replace(/\s*[↑↓]$/,'').trim();
+    th.style.cursor='pointer';
+    th.textContent=th.dataset.label+(i===col?(dir===-1?' ↓':' ↑'):'');
+  });
 }
 
 
@@ -612,16 +630,17 @@ function buildStores(){
     }}});
   // Table
   const fmtPct=(v)=>v===null?'—':`<span style="color:${v>0?'#16a34a':v<0?'#dc2626':'inherit'};font-weight:700">${v>0?'+':''}${(v*100).toFixed(1)}%</span>`;
-  let tbl=`<table style="font-size:11px;border-collapse:collapse;width:100%">
+  const sTh=(col,lbl,align='right')=>`<th data-label="${lbl}" onclick="sortTable('storeTable',${col})" style="padding:7px 8px;text-align:${align};border-bottom:2px solid var(--border);color:var(--muted);cursor:pointer;user-select:none">${lbl}</th>`;
+  let tbl=`<table id="storeTable" style="font-size:11px;border-collapse:collapse;width:100%">
     <thead><tr style="background:#f8fafc">
-      <th style="padding:7px 8px;text-align:left;border-bottom:2px solid var(--border);color:var(--muted)">#</th>
-      <th style="padding:7px 8px;text-align:left;border-bottom:2px solid var(--border);color:var(--muted)">Tienda</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">2025 $</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">2026 $</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">Var $</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">2025 U</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">2026 U</th>
-      <th style="padding:7px 8px;text-align:right;border-bottom:2px solid var(--border);color:var(--muted)">Var U</th>
+      ${sTh(0,'#','left')}
+      ${sTh(1,'Tienda','left')}
+      ${sTh(2,'2025 $')}
+      ${sTh(3,'2026 $')}
+      ${sTh(4,'Var $')}
+      ${sTh(5,'2025 U')}
+      ${sTh(6,'2026 U')}
+      ${sTh(7,'Var U')}
     </tr></thead><tbody>`;
   stores.forEach((s,i)=>{
     tbl+=`<tr>
